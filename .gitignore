@@ -1,0 +1,7 @@
+agent-secret.json
+bot-state.json
+.env
+transcripts.tar.gz
+__pycache__/
+*.pyc
+.DS_Store
