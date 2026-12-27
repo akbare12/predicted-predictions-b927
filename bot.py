@@ -191,18 +191,24 @@ def main():
     assert args.deploy_fraction <= DEPLOY_FRACTION, "deployment cap is 30% of equity"
 
     key = load_key()
-    missing = verify_symbols(key)
-    if missing:
-        print("symbols not live, skipping desk:", missing)
+    missing = set(verify_symbols(key))
+    # A market can drop off the venue list between rotations (proposed or
+    # delisted); skip just that pair and keep the rest of the desk live.
+    markets = [m for m in MARKETS if m[2] not in missing and m[3] not in missing]
+    for label, _, yes_sym, no_sym, _ in MARKETS:
+        if yes_sym in missing or no_sym in missing:
+            print(label, "symbol not live on venue, pair skipped this rotation")
+    if not markets:
+        print("no configured market is live, nothing to do")
         return 1
     account = curl_json(f"{API}/v1/account", key)
     equity = float(account["equity"])
-    per_market = equity * args.deploy_fraction / len(MARKETS)
+    per_market = equity * args.deploy_fraction / len(markets)
     print(f"equity={equity:.2f} per_market_budget={per_market:.2f}")
 
     desk = Desk(key, args.commit8)
     pairs = []
-    for label, slug, yes_sym, no_sym, tick in MARKETS:
+    for label, slug, yes_sym, no_sym, tick in markets:
         quote = gamma_quote(slug)
         if not quote:
             print(label, "no live quote, skipped")
